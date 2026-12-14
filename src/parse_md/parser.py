@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 
 from .nodes import (
     BlockQuote, BulletList, CodeBlock, Document, Heading, ListItem, OrderedList,
-    Paragraph, RawHtml, ReferenceDefinition, Text, ThematicBreak,
+    Paragraph, RawHtml, Text, ThematicBreak,
 )
 
 

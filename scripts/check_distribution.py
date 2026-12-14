@@ -7,7 +7,6 @@ from email.parser import BytesParser
 from email.policy import default
 import hashlib
 import io
-import importlib.metadata
 import json
 import os
 from pathlib import Path
@@ -25,7 +24,7 @@ TEST_FILES = {'test_markdown_dialect.py', 'test_context.py', 'test_markdown_inli
 TEST_DATA_FILES = {'fixtures/markdown/NOTICE.md', 'fixtures/markdown/commonmark-blocks.json', 'fixtures/markdown/commonmark-inlines.json'}
 EXAMPLE_FILES = {"basic.py"}
 DIAGNOSTIC_FILES = set()
-SOURCE_FILES = {'README.md', 'src/parse_md/py.typed', 'tests/fixtures/markdown/commonmark-inlines.json', 'tests/test_markdown_builders.py', 'tests/test_markdown_dialect.py', 'src/parse_md/profiles.py', 'CHANGELOG.md', 'LICENSE', 'src/parse_md/renderers.py', 'tests/test_markdown_inlines.py', 'src/parse_md/parser.py', 'src/parse_md/inlines.py', 'tests/fixtures/markdown/NOTICE.md', 'scripts/check_distribution.py', 'tests/fixtures/markdown/commonmark-blocks.json', 'src/parse_md/dialect.py', 'examples/basic.py', 'docs/api.md', 'src/parse_md/nodes.py', 'tests/test_context.py', 'src/parse_md/__init__.py', 'tests/test_markdown_blocks.py', 'PROVENANCE.md'}
+SOURCE_FILES = {'README-pypi.md', 'docs/assets/parse-md-avatar.png', 'docs/native-toolchain.md', 'scripts/verify.py', 'README.md', 'src/parse_md/py.typed', 'tests/fixtures/markdown/commonmark-inlines.json', 'tests/test_markdown_builders.py', 'tests/test_markdown_dialect.py', 'src/parse_md/profiles.py', 'CHANGELOG.md', 'LICENSE', 'src/parse_md/renderers.py', 'tests/test_markdown_inlines.py', 'src/parse_md/parser.py', 'src/parse_md/inlines.py', 'tests/fixtures/markdown/NOTICE.md', 'scripts/check_distribution.py', 'tests/fixtures/markdown/commonmark-blocks.json', 'src/parse_md/dialect.py', 'examples/basic.py', 'docs/api.md', 'src/parse_md/nodes.py', 'tests/test_context.py', 'src/parse_md/__init__.py', 'tests/test_markdown_blocks.py', 'PROVENANCE.md'}
 
 
 def require(condition: bool, message: str) -> None:
@@ -100,10 +99,10 @@ def verify_record(files: dict[str, bytes], dist_info: str) -> None:
 def verify_install(artifact: Path, sandbox: Path, root: Path, version: str) -> None:
     sandbox.mkdir()
     environment = sandbox / 'environment'
-    venv.EnvBuilder(with_pip=False).create(environment)
+    venv.EnvBuilder(with_pip=True).create(environment)
     python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     # Source installation may resolve only the already-declared build backend.
-    args = ['uv', 'pip', 'install', '--python', str(python), '--no-deps']
+    args = [str(python), '-m', 'pip', '--isolated', 'install', '--no-deps']
     if artifact.suffix == '.whl':
         args.append('--no-index')
     run([*args, str(artifact)], cwd=sandbox)
@@ -118,7 +117,6 @@ def verify_install(artifact: Path, sandbox: Path, root: Path, version: str) -> N
             'package imported from outside its isolated environment')
     require(installed['version'] == installed['metadata'] == version, 'installed version differs')
     require(installed['requirements'] in (None, []), 'installed runtime requirements are nonempty')
-    run(['uv', 'pip', 'install', '--python', str(python), 'pytest==' + importlib.metadata.version('pytest')], cwd=sandbox)
     tests, examples = sandbox / 'tests', sandbox / 'examples'
     tests.mkdir()
     examples.mkdir()
@@ -134,7 +132,7 @@ def verify_install(artifact: Path, sandbox: Path, root: Path, version: str) -> N
     scripts.mkdir()
     for name in DIAGNOSTIC_FILES | {'check_distribution.py'}:
         shutil.copyfile(root / 'scripts' / name, scripts / name)
-    run([str(python), '-I', '-W', 'error::ResourceWarning', '-m', 'pytest', str(tests), '-q'], cwd=sandbox)
+    run([str(python), '-I', '-W', 'error::ResourceWarning', '-m', 'unittest', 'discover', '-s', str(tests), '-q'], cwd=sandbox)
     for name in sorted(EXAMPLE_FILES):
         run([str(python), '-I', str(examples / name)], cwd=sandbox)
     print(f'Independent install passed: {artifact.name}', flush=True)
@@ -142,6 +140,8 @@ def verify_install(artifact: Path, sandbox: Path, root: Path, version: str) -> N
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ev', type=Path, required=True)
+    parser.add_argument('--receipt', type=Path)
     parser.add_argument('--tag', default='')
     parser.add_argument('--output-dir', type=Path, default=Path('dist'))
     args = parser.parse_args()
@@ -157,8 +157,7 @@ def main() -> None:
     source = output / f'parse_md-{version}.tar.gz'
     require({path.name for path in output.iterdir()} <= {wheel.name, source.name, '.gitignore'},
             'output directory contains unexpected files; use an empty build directory')
-    run(['uv', 'build', '--sdist', '--wheel', '--no-create-gitignore',
-         '--out-dir', str(output), str(root)], cwd=root)
+    run([str(args.ev), 'build', '--backend', 'declared', '--dist', str(output), str(root)], cwd=root)
     require(wheel.is_file() and source.is_file(), 'expected distributions were not built')
     files = wheel_files(wheel)
     dist_info = f'parse_md-{version}.dist-info'
@@ -171,20 +170,21 @@ def main() -> None:
     wheel_metadata = BytesParser(policy=default).parsebytes(files[f'{dist_info}/WHEEL'])
     require(wheel_metadata.get('Root-Is-Purelib') == 'true', 'wheel must be pure Python')
     require(wheel_metadata.get_all('Tag') == ['py3-none-any'], 'unexpected wheel tag')
-    verify_metadata(files[f'{dist_info}/METADATA'], (root / 'README.md').read_bytes(), version)
+    verify_metadata(files[f'{dist_info}/METADATA'], (root / config['project']['readme']).read_bytes(), version)
     verify_record(files, dist_info)
     archived = source_files(source, f'parse_md-{version}')
-    expected_source = SOURCE_FILES | {'PKG-INFO', 'pyproject.toml', 'pyproject.toml.orig'}
+    expected_source = SOURCE_FILES | {'PKG-INFO', 'pyproject.toml'}
     require(set(archived) == expected_source, f'sdist allowlist differs: {set(archived) ^ expected_source}')
     for name in SOURCE_FILES:
         require(archived[name] == (root / name).read_bytes(), f'sdist source differs: {name}')
-    require(archived['pyproject.toml.orig'] == (root / 'pyproject.toml').read_bytes(), 'original configuration differs')
     require(tomllib.loads(archived['pyproject.toml'].decode()) == config, 'sdist configuration semantics differ')
     require(archived['PKG-INFO'] == files[f'{dist_info}/METADATA'], 'sdist and wheel metadata differ')
     with tempfile.TemporaryDirectory(prefix='parse_md-distributions-') as temporary:
         sandbox = Path(temporary)
         rebuild = sandbox / 'rebuild'
-        run(['uv', 'build', '--wheel', '--no-create-gitignore', '--out-dir', str(rebuild), str(source)], cwd=sandbox)
+        with tarfile.open(source) as archive:
+            archive.extractall(sandbox / 'source', filter='data')
+        run([str(args.ev), 'build', '--backend', 'declared', '--dist', str(rebuild), str(sandbox / 'source' / f'parse_md-{version}')], cwd=sandbox)
         rebuilt = wheel_files(rebuild / wheel.name)
         require(set(rebuilt) == expected_wheel, 'source rebuild allowlist differs')
         build_headers = {f'{dist_info}/WHEEL', f'{dist_info}/RECORD'}
@@ -202,6 +202,9 @@ def main() -> None:
         verify_install(wheel, sandbox / 'wheel-install', root, version)
         verify_install(source, sandbox / 'source-install', root, version)
     print('Exact archives, metadata, RECORD, rebuild parity, installed tests and examples passed.')
+    if args.receipt:
+        sha = run(['git', 'rev-parse', 'HEAD'], cwd=root, capture=True).strip()
+        args.receipt.write_text(json.dumps({'commit': sha, 'sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (wheel, source)}}, indent=2) + '\n')
     for artifact in (wheel, source):
         print(f'{hashlib.sha256(artifact.read_bytes()).hexdigest()}  {artifact.name}')
 
