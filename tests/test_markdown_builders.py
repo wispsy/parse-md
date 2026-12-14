@@ -3,12 +3,11 @@ import subprocess
 import sys
 from dataclasses import FrozenInstanceError
 
-import pytest
+import unittest
 
 from parse_md import (
     BoldText, BulletList, CodeBlock, Document, Heading, Image, ItalicText,
     Link, ListItem, MarkdownText, OrderedList, Paragraph, RendererContext,
-    Text,
 )
 
 
@@ -20,7 +19,7 @@ def test_nested_builders_are_deterministic_and_immutable():
     assert '<strong>bold <em>word</em></strong>' in document.to_html()
     assert '<ul>' in document.to_html() and '<ol>' in document.to_html()
     assert MarkdownText is Document
-    with pytest.raises(FrozenInstanceError):
+    with unittest.TestCase().assertRaises(FrozenInstanceError):
         document.children = ()
 
 
@@ -43,19 +42,15 @@ def test_links_images_titles_and_code_are_escaped():
     assert document.to_markdown().endswith('````')
 
 
-@pytest.mark.parametrize('url', ['javascript:alert(1)', 'javascript&#58;alert(1)', 'data:text/html,a', 'java%73cript:x', '//evil.example', 'https://ok/\nx', 'a\\b'])
 def test_unsafe_builder_destinations_are_rejected(url):
-    with pytest.raises(ValueError):
+    with unittest.TestCase().assertRaises(ValueError):
         Link(url, 'text')
-    with pytest.raises(ValueError):
+    with unittest.TestCase().assertRaises(ValueError):
         Image(url)
 
 
-@pytest.mark.parametrize('factory', [lambda: Heading(True, 'a'), lambda: Heading(7, 'a'),
-                                    lambda: OrderedList('a', start=-1), lambda: Paragraph(42),
-                                    lambda: CodeBlock('body', 'py\ninjected'), lambda: RendererContext(trust='other')])
 def test_invalid_builder_inputs_fail_early(factory):
-    with pytest.raises((ValueError, TypeError)):
+    with unittest.TestCase().assertRaises((ValueError, TypeError)):
         factory()
 
 
@@ -74,3 +69,30 @@ def test_import_does_not_load_web_or_validation_frameworks():
     subprocess.run([sys.executable, '-c',
                     'import sys; import parse_md; '
                     'assert not {"fastapi", "pydantic", "uvicorn"}.intersection(sys.modules)'], check=True)
+
+class Cases(unittest.TestCase):
+    """One native unittest case for each former pytest invocation."""
+
+
+def _register(function, values=None, *, single=True, ids=None):
+    def bind(args):
+        def test(self):
+            function(*args)
+        return test
+
+    if values is None:
+        setattr(Cases, function.__name__, bind(()))
+        return
+    for index, value in enumerate(values):
+        label = ids(value) if callable(ids) else ids[index] if ids else str(index)
+        name = f'{function.__name__}_{index}_{label}'
+        setattr(Cases, name, bind((value,) if single else tuple(value)))
+
+
+_register(test_nested_builders_are_deterministic_and_immutable)
+_register(test_text_is_literal_even_at_block_boundaries)
+_register(test_links_images_titles_and_code_are_escaped)
+_register(test_unsafe_builder_destinations_are_rejected, ['javascript:alert(1)', 'javascript&#58;alert(1)', 'data:text/html,a', 'java%73cript:x', '//evil.example', 'https://ok/\nx', 'a\\b'], single=True)
+_register(test_invalid_builder_inputs_fail_early, [lambda: Heading(True, 'a'), lambda: Heading(7, 'a'), lambda: OrderedList('a', start=-1), lambda: Paragraph(42), lambda: CodeBlock('body', 'py\ninjected'), lambda: RendererContext(trust='other')], single=True)
+_register(test_renderer_protocol_receives_the_same_document_and_context)
+_register(test_import_does_not_load_web_or_validation_frameworks)

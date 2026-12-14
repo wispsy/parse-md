@@ -3,7 +3,7 @@ from dataclasses import FrozenInstanceError
 from html.parser import HTMLParser
 from pathlib import Path
 
-import pytest
+import unittest
 
 from parse_md import (
     BlockQuote, BulletList, CodeBlock, Document, Heading, ListItem, OrderedList,
@@ -70,7 +70,6 @@ class _HtmlEvents(HTMLParser):
             self.code += data
 
 
-@pytest.mark.parametrize('case', CASES, ids=lambda c: f"{c['section']}-{c['example']}")
 def test_official_block_structure(case):
     expected = _HtmlEvents()
     expected.feed(case['html'])
@@ -85,7 +84,6 @@ def _walk(node):
         yield from _walk(child)
 
 
-@pytest.mark.parametrize('ending', ['\n', '\r\n', '\r'])
 def test_exact_source_and_nested_code_point_spans(ending):
     source = ending.join(['# ☃', '', '> - nested', '>   continuation', '', '```py', '\t☃', '```', ''])
     document = parse_blocks(source)
@@ -96,7 +94,7 @@ def test_exact_source_and_nested_code_point_spans(ending):
     assert document.children[1].span.start_line == 3
     assert document.children[0].children[0].span.start_column == 3
     assert document.children[2].body == '\t☃\n'
-    with pytest.raises(FrozenInstanceError):
+    with unittest.TestCase().assertRaises(FrozenInstanceError):
         document.source = 'changed'
 
 
@@ -107,15 +105,10 @@ def test_incomplete_fence_has_diagnostic_and_literal_body():
     assert document.diagnostics[0].span.end == len(document.source)
 
 
-@pytest.mark.parametrize('source,options,code', [
-    ('x' * 101, ParseOptions(max_characters=100), 'character-limit'),
-    ('> ' * 6 + 'text', ParseOptions(max_nesting=5), 'nesting-limit'),
-    ('a\n\nb\n\nc', ParseOptions(max_nodes=5), 'node-limit'),
-])
 def test_limits_fail_without_partial_output(source, options, code):
-    with pytest.raises(ParseLimitError) as error:
+    with unittest.TestCase().assertRaises(ParseLimitError) as error:
         parse_blocks(source, options=options)
-    assert error.value.diagnostic.code == code
+    assert error.exception.diagnostic.code == code
 
 
 def test_long_input_and_unknown_syntax_stay_source_preserving():
@@ -124,3 +117,28 @@ def test_long_input_and_unknown_syntax_stay_source_preserving():
     assert document.to_markdown() == source and len(document.children) == 2
 
 
+
+class Cases(unittest.TestCase):
+    """One native unittest case for each former pytest invocation."""
+
+
+def _register(function, values=None, *, single=True, ids=None):
+    def bind(args):
+        def test(self):
+            function(*args)
+        return test
+
+    if values is None:
+        setattr(Cases, function.__name__, bind(()))
+        return
+    for index, value in enumerate(values):
+        label = ids(value) if callable(ids) else ids[index] if ids else str(index)
+        name = f'{function.__name__}_{index}_{label}'
+        setattr(Cases, name, bind((value,) if single else tuple(value)))
+
+
+_register(test_official_block_structure, CASES, single=True, ids=lambda c: f"{c['section']}-{c['example']}")
+_register(test_exact_source_and_nested_code_point_spans, ['\n', '\r\n', '\r'], single=True)
+_register(test_incomplete_fence_has_diagnostic_and_literal_body)
+_register(test_limits_fail_without_partial_output, [('x' * 101, ParseOptions(max_characters=100), 'character-limit'), ('> ' * 6 + 'text', ParseOptions(max_nesting=5), 'nesting-limit'), ('a\n\nb\n\nc', ParseOptions(max_nodes=5), 'node-limit')], single=False)
+_register(test_long_input_and_unknown_syntax_stay_source_preserving)

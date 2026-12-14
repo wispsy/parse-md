@@ -1,11 +1,32 @@
-# parse-md
+<table>
+  <tr>
+    <td valign="middle">
+      <img src="docs/assets/parse-md-avatar.png" width="75" alt="parse-md mark" />
+    </td>
+    <td valign="middle">
+      <h1>parse-md</h1>
+      <a href="docs/native-toolchain.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-lightgrey" alt="CI 🍑: manual" /></a>
+      <a href="https://pypi.org/project/parse-md/"><img src="https://img.shields.io/pypi/v/parse-md" alt="PyPI version" /></a>
+      <a href="#quickstart"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+    </td>
+  </tr>
+</table>
 
 Bounded, source-preserving Markdown parsing and safe typed HTML rendering.
-Python 3.14+, with no runtime dependencies. Extracted from Pretty Notebook;
+Python 3.14+, with no runtime dependencies. Extracted from prettynb;
 see [provenance](PROVENANCE.md).
+
+## Quickstart
 
 ```sh
 python -m pip install parse-md
+```
+
+In an existing evok project:
+
+```sh
+ev add parse-md
+ev install
 ```
 
 ```python
@@ -33,19 +54,10 @@ caller owns its application policy and any callback-produced HTML.
 
 See [the API contract](docs/api.md) for immutable dialect identities, limits,
 callbacks and extraction/adoption boundaries. Headless spreadsheet tables remain
-separate values; any adapter is optional. Terminal layout belongs to Escape
-Colors and HTML-tree processing to Astree.
+separate values; any adapter is optional. Terminal layout belongs to escape-colors and HTML-tree processing to astree.
 
-Development and distribution qualification:
-
-```sh
-uv sync --locked
-uv run --frozen python -m pytest
-uv run --frozen python scripts/check_distribution.py --output-dir /tmp/parse-md-candidate
-```
+[Verification and release](docs/native-toolchain.md).
 
 The implementation retains its MIT notices. The complete 652-example CommonMark
 0.31.2 fixture corpus retains its separate CC BY-SA 4.0 attribution in
 [tests/fixtures/markdown/NOTICE.md](tests/fixtures/markdown/NOTICE.md).
-`release.yaml` uses the `pypi` environment and verifies tag/version/main before
-publication through Trusted Publishing.

@@ -1,11 +1,10 @@
 from dataclasses import dataclass, FrozenInstanceError
-import importlib.util
 import json
 from pathlib import Path
 import subprocess
 import sys
 
-import pytest
+import unittest
 
 import parse_md
 from parse_md import COMMONMARK, EXTENDED, Dialect, Node, ParseLimitError, ParseOptions, RendererContext, dialect_identity, parse, render, render_extended
@@ -31,12 +30,12 @@ def test_versioned_dialects_are_explicit_and_immutable():
     assert dialect_identity('extended') == EXTENDED.identity
     assert '<s>' not in render('~~text~~').html
     assert '<s>text</s>' in render('~~text~~', dialect=EXTENDED).html
-    with pytest.raises(FrozenInstanceError):
+    with unittest.TestCase().assertRaises(FrozenInstanceError):
         COMMONMARK.name = 'other'
     for name in ('other',None):
-        with pytest.raises(ValueError):
+        with unittest.TestCase().assertRaises(ValueError):
             parse('text', dialect=name)
-    with pytest.raises(ValueError):
+    with unittest.TestCase().assertRaises(ValueError):
         Dialect('extended','2')
 
 
@@ -79,33 +78,25 @@ def test_custom_node_renderers_are_explicit_and_snapshotted():
     handlers.clear()
     document=Document(Paragraph(Badge('<safe>')))
     assert document.to_html(context=context) == '<p><b>&lt;safe&gt;</b></p>'
-    with pytest.raises(TypeError):
+    with unittest.TestCase().assertRaises(TypeError):
         document.to_html()
-    with pytest.raises(TypeError):
+    with unittest.TestCase().assertRaises(TypeError):
         document.to_html(context=RendererContext(node_handlers={Badge:lambda n,c:42}))
 
 
-@pytest.mark.parametrize('context', [RendererContext(resolver=lambda target,path:42),
-                                    RendererContext(image_resolver=lambda target,path:42),
-                                    RendererContext(tag_filter=lambda target,path:42),
-                                    RendererContext(decorate_link=lambda target,path:42)])
 def test_invalid_callback_results_fail_without_ambient_fallback(context):
-    with pytest.raises(TypeError):
+    with unittest.TestCase().assertRaises(TypeError):
         render_extended('[[target]] ![[image.png]] #topic [link](https://example.com)',context=context)
 
 
-@pytest.mark.parametrize('url', ['javascript:alert(1)','data:text/html,x','https://example.com/\nprivate'])
 def test_resolved_urls_retain_safe_html_policy(url):
     result=render_extended('[[target]] ![[image.png]]',context=RendererContext(resolver=lambda t,p:url, image_resolver=lambda t,p:url))
     assert url not in result.html
 
 
-@pytest.mark.parametrize('source,options', [('x'*101,ParseOptions(max_characters=100)),
-                                          ('\n\n'.join(['text']*20),ParseOptions(max_nodes=4)),
-                                          ('> '*20+'text',ParseOptions(max_nesting=4))])
 def test_common_and_extended_profiles_share_parser_budgets(source,options):
     for dialect in (COMMONMARK,EXTENDED):
-        with pytest.raises(ParseLimitError):
+        with unittest.TestCase().assertRaises(ParseLimitError):
             parse(source,dialect=dialect,options=options)
 
 
@@ -115,3 +106,33 @@ def test_raw_html_requires_explicit_trust_and_exact_source_stays_intact():
     assert document.to_markdown() == source
     assert '<script>' not in document.to_html()
     assert '<script>' in document.to_html(context=RendererContext(trust='trusted'))
+
+class Cases(unittest.TestCase):
+    """One native unittest case for each former pytest invocation."""
+
+
+def _register(function, values=None, *, single=True, ids=None):
+    def bind(args):
+        def test(self):
+            function(*args)
+        return test
+
+    if values is None:
+        setattr(Cases, function.__name__, bind(()))
+        return
+    for index, value in enumerate(values):
+        label = ids(value) if callable(ids) else ids[index] if ids else str(index)
+        name = f'{function.__name__}_{index}_{label}'
+        setattr(Cases, name, bind((value,) if single else tuple(value)))
+
+
+_register(test_public_exports_exist_and_imports_are_independent)
+_register(test_complete_attributed_corpus_is_preserved)
+_register(test_versioned_dialects_are_explicit_and_immutable)
+_register(test_resolvers_are_explicit_cached_and_receive_source_path)
+_register(test_application_tag_filter_and_decoration_are_selected_callbacks)
+_register(test_custom_node_renderers_are_explicit_and_snapshotted)
+_register(test_invalid_callback_results_fail_without_ambient_fallback, [RendererContext(resolver=lambda target, path: 42), RendererContext(image_resolver=lambda target, path: 42), RendererContext(tag_filter=lambda target, path: 42), RendererContext(decorate_link=lambda target, path: 42)], single=True)
+_register(test_resolved_urls_retain_safe_html_policy, ['javascript:alert(1)', 'data:text/html,x', 'https://example.com/\nprivate'], single=True)
+_register(test_common_and_extended_profiles_share_parser_budgets, [('x' * 101, ParseOptions(max_characters=100)), ('\n\n'.join(['text'] * 20), ParseOptions(max_nodes=4)), ('> ' * 20 + 'text', ParseOptions(max_nesting=4))], single=False)
+_register(test_raw_html_requires_explicit_trust_and_exact_source_stays_intact)

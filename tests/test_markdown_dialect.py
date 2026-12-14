@@ -1,6 +1,6 @@
 import html
 
-import pytest
+import unittest
 
 from parse_md import (
     FootnoteDefinition, ImageEmbed, Mermaid, WikiLink, RendererContext,
@@ -98,14 +98,6 @@ def test_mermaid_and_code_metadata_are_structured_and_literal():
 
 
 
-@pytest.mark.parametrize('literal', [
-    '`[[Target]] #public ~~strike~~ ==mark== https://example.com`',
-    '```text\n[[Target]] #public ~~strike~~ ==mark== https://example.com\n```',
-    '    [[Target]] #public ~~strike~~ ==mark== https://example.com\n',
-    '```mermaid\n[[Target]] #public ~~strike~~ ==mark== https://example.com\n```',
-    '<pre>[[Target]] #public ~~strike~~ ==mark== https://example.com</pre>',
-    'Before <code>[[Target]] #public ~~strike~~ ==mark== https://example.com</code> after',
-])
 def test_extensions_leave_protected_text_opaque(literal):
     result = render_extended(literal, context=RendererContext(source_path='Source.md', trust='trusted'))
     assert '<a ' not in result.html and '<s>' not in result.html and '<mark>' not in result.html
@@ -130,3 +122,35 @@ def test_opaque_html_code_keeps_visible_heading_text_for_anchors():
     assert result.headings[0].title == 'Before [[literal]] after'
     assert result.headings[0].identifier == 'before-literal-after'
     assert '<code>[[literal]]</code>' in result.html
+
+class Cases(unittest.TestCase):
+    """One native unittest case for each former pytest invocation."""
+
+
+def _register(function, values=None, *, single=True, ids=None):
+    def bind(args):
+        def test(self):
+            function(*args)
+        return test
+
+    if values is None:
+        setattr(Cases, function.__name__, bind(()))
+        return
+    for index, value in enumerate(values):
+        label = ids(value) if callable(ids) else ids[index] if ids else str(index)
+        name = f'{function.__name__}_{index}_{label}'
+        setattr(Cases, name, bind((value,) if single else tuple(value)))
+
+
+_register(test_dialect_is_explicit_and_preserves_original_source)
+_register(test_nested_formatting_and_comparisons)
+_register(test_tables_alignment_escaped_pipes_padding_and_inline_code)
+_register(test_nested_tasks_have_typed_state_and_disabled_checkboxes)
+_register(test_footnotes_have_multiple_backlinks_and_block_content)
+_register(test_attributes_heading_ids_toc_and_metadata_share_anchors)
+_register(test_attributes_cannot_inject_attributes_or_executable_urls)
+_register(test_mermaid_and_code_metadata_are_structured_and_literal)
+_register(test_extensions_leave_protected_text_opaque, ['`[[Target]] #public ~~strike~~ ==mark== https://example.com`', '```text\n[[Target]] #public ~~strike~~ ==mark== https://example.com\n```', '    [[Target]] #public ~~strike~~ ==mark== https://example.com\n', '```mermaid\n[[Target]] #public ~~strike~~ ==mark== https://example.com\n```', '<pre>[[Target]] #public ~~strike~~ ==mark== https://example.com</pre>', 'Before <code>[[Target]] #public ~~strike~~ ==mark== https://example.com</code> after'], single=True)
+_register(test_attribute_titles_override_existing_titles_once)
+_register(test_duplicate_footnote_definitions_use_the_first_body)
+_register(test_opaque_html_code_keeps_visible_heading_text_for_anchors)

@@ -10,7 +10,7 @@ from .renderers import Renderer, RendererContext
 __all__ = [
     'BoldText', 'BulletList', 'CodeBlock', 'Document', 'Heading', 'Image',
     'ItalicText', 'Link', 'ListItem', 'MarkdownText', 'Node', 'WikiLink',
-    'OrderedList', 'Paragraph', 'Text', 
+    'OrderedList', 'Paragraph', 'Text',
     'Renderer', 'RendererContext',
 ]
 

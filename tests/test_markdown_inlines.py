@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 
-import pytest
+import unittest
 
 from parse_md import (
     Code, Link, ParseLimitError, ParseOptions, RendererContext, Text, TypedRenderer, parse,
@@ -32,7 +32,6 @@ def _policy_urls(source, document):
     return re.sub(r'(href|src)="([^"]*)"', attribute, source)
 
 
-@pytest.mark.parametrize('case', CASES, ids=lambda c: f"{c['section']}-{c['example']}")
 def test_official_inline_rendering(case):
     document = parse(case['markdown'])
     expected = case['html'] if case['section'] == 'Raw HTML' else _policy_urls(case['html'], document)
@@ -66,7 +65,7 @@ def test_nested_nodes_map_around_quote_prefixes():
 def test_inline_limits_and_long_unmatched_delimiters_are_bounded():
     assert 'a' * 100_000 in parse('a' * 100_000).to_html()
     assert parse('a ' + '`' * 100_000).children[0].children[-1].value == '`' * 100_000
-    with pytest.raises(ParseLimitError):
+    with unittest.TestCase().assertRaises(ParseLimitError):
         parse('*a ' * 100, options=ParseOptions(max_nodes=30))
 
 
@@ -75,7 +74,6 @@ def test_native_renderer_also_accepts_builder_nodes():
     assert Document(Paragraph(Text('<safe>'), Code('x < y'), Link('/safe', 'label'))).to_html(renderer=TypedRenderer()) == '<p>&lt;safe&gt;<code>x &lt; y</code><a href="/safe">label</a></p>'
 
 
-@pytest.mark.parametrize('case', json.loads((Path(__file__).parent / 'fixtures/markdown/commonmark-blocks.json').read_text(encoding='utf-8')), ids=lambda c: f"block-render-{c['example']}")
 def test_block_cases_with_native_inline_rendering(case):
     document = parse(case['markdown'])
     assert document.to_html(context=RendererContext(trust='trusted')) == _policy_urls(case['html'], document).removesuffix('\n')
@@ -88,7 +86,6 @@ def test_raw_html_builders_obey_both_renderer_policies():
         assert '<script>' in Document(Paragraph(RawHtml('<script>'))).to_html(renderer=renderer, context=RendererContext(trust='trusted'))
 
 
-@pytest.mark.parametrize('source', ['[label](/target) ' * 2000, 'a `code` ' * 5000, '*word* ' * 5000], ids=['links', 'code', 'emphasis'])
 def test_representative_long_inlines(source):
     assert parse(source).to_markdown() == source
 
@@ -96,3 +93,33 @@ def test_representative_long_inlines(source):
 
 def test_escaped_backtick_can_leave_a_shorter_unmatched_run():
     assert parse('a \\``` b').to_html() == '<p>a ``` b</p>'
+
+class Cases(unittest.TestCase):
+    """One native unittest case for each former pytest invocation."""
+
+
+def _register(function, values=None, *, single=True, ids=None):
+    def bind(args):
+        def test(self):
+            function(*args)
+        return test
+
+    if values is None:
+        setattr(Cases, function.__name__, bind(()))
+        return
+    for index, value in enumerate(values):
+        label = ids(value) if callable(ids) else ids[index] if ids else str(index)
+        name = f'{function.__name__}_{index}_{label}'
+        setattr(Cases, name, bind((value,) if single else tuple(value)))
+
+
+_register(test_official_inline_rendering, CASES, single=True, ids=lambda c: f"{c['section']}-{c['example']}")
+_register(test_default_policy_escapes_html_and_disables_unsafe_destinations)
+_register(test_entities_and_escapes_cannot_change_link_scheme_or_attributes)
+_register(test_nested_nodes_map_around_quote_prefixes)
+_register(test_inline_limits_and_long_unmatched_delimiters_are_bounded)
+_register(test_native_renderer_also_accepts_builder_nodes)
+_register(test_block_cases_with_native_inline_rendering, json.loads((Path(__file__).parent / 'fixtures/markdown/commonmark-blocks.json').read_text(encoding='utf-8')), single=True, ids=lambda c: f"block-render-{c['example']}")
+_register(test_raw_html_builders_obey_both_renderer_policies)
+_register(test_representative_long_inlines, ['[label](/target) ' * 2000, 'a `code` ' * 5000, '*word* ' * 5000], single=True, ids=['links', 'code', 'emphasis'])
+_register(test_escaped_backtick_can_leave_a_shorter_unmatched_run)
