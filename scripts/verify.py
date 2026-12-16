@@ -44,7 +44,7 @@ def verify_tests(ev, lock, reports):
     steps = {
         "syntax": ("check", "src", "tests"),
         "lint": ("lint", "--profile", "wispsy-core-v1", "src", "tests"),
-        "tests": ("test", "tests", "--backend", "unittest", "--coverage-source", "src/parse_md",
+        "tests": ("test", "tests", "--backend", "unittest", "--timeout", "120", "--coverage-source", "src/parse_md",
                   "--coverage-kind", "line", "--coverage-process-scope", "worker-only"),
     }
     for name, command in steps.items():
