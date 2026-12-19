@@ -35,7 +35,7 @@ from .inlines import parse as _parse
 from .parser import parse_blocks as _parse_blocks
 from .profiles import select_dialect
 
-__version__ = '0.1.0'
+__version__ = '0.1.1'
 
 def parse(source, *, dialect=COMMONMARK, options=None):
     return _parse(source, dialect=select_dialect(dialect).name, options=options)
