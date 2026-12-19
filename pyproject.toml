@@ -1,8 +1,8 @@
 [project]
 name = "parse-md"
-version = "0.1.0"
+version = "0.1.1"
 description = "Bounded source-preserving Markdown parsing and safe typed HTML rendering"
-readme = "README-pypi.md"
+readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
 license-files = ["LICENSE"]

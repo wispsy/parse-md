@@ -1,20 +1,20 @@
 <table>
   <tr>
     <td valign="middle">
-      <img src="docs/assets/parse-md-avatar.png" width="75" alt="parse-md mark" />
+      <img src="https://raw.githubusercontent.com/wispsy/parse-md/main/docs/assets/parse-md-avatar.png" width="75" alt="parse-md mark" />
     </td>
     <td valign="middle">
       <h1>parse-md</h1>
-      <a href="docs/native-toolchain.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-lightgrey" alt="CI 🍑: manual" /></a>
-      <a href="https://pypi.org/project/parse-md/"><img src="https://img.shields.io/pypi/v/parse-md" alt="PyPI version" /></a>
-      <a href="#quickstart"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+      <a href="https://github.com/wispsy/parse-md/blob/main/docs/native-toolchain.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-private-blue" alt="CI 🍑 | private" /></a>
+      <a href="https://pypi.org/project/parse-md/"><img src="https://img.shields.io/pypi/v/parse-md" alt="pypi | version" /></a>
+      <a href="#quickstart"><img src="https://img.shields.io/badge/python-3.14%2B-blue" alt="python | 3.14+" /></a>
     </td>
   </tr>
 </table>
 
 Bounded, source-preserving Markdown parsing and safe typed HTML rendering.
 Python 3.14+, with no runtime dependencies. Extracted from prettynb;
-see [provenance](PROVENANCE.md).
+see [provenance](https://github.com/wispsy/parse-md/blob/main/PROVENANCE.md).
 
 ## Quickstart
 
@@ -22,7 +22,7 @@ see [provenance](PROVENANCE.md).
 python -m pip install parse-md
 ```
 
-In an existing evok project:
+In an existing [Evok](https://github.com/wispsy/evok) project:
 
 ```sh
 ev add parse-md
@@ -52,11 +52,11 @@ links or render explicitly selected node types. The engine imports no notebook
 models, graph, routes, templates, icons, HTTP client or filesystem state. The
 caller owns its application policy and any callback-produced HTML.
 
-See [the API contract](docs/api.md) for immutable dialect identities, limits,
+See [the API contract](https://github.com/wispsy/parse-md/blob/main/docs/api.md) for immutable dialect identities, limits,
 callbacks and extraction/adoption boundaries. Headless spreadsheet tables remain
 separate values; any adapter is optional. Terminal layout belongs to escape-colors and HTML-tree processing to astree.
 
-[Verification and release](docs/native-toolchain.md).
+[Verification and release](https://github.com/wispsy/parse-md/blob/main/docs/native-toolchain.md).
 
 The implementation retains its MIT notices. The complete 652-example CommonMark
 0.31.2 fixture corpus retains its separate CC BY-SA 4.0 attribution in
